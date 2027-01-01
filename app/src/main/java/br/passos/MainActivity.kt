@@ -9,7 +9,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -339,8 +338,10 @@ class MainActivity : Activity() {
 
     private fun showTip() {
         AlertDialog.Builder(this).setTitle("Para não parar de contar")
-            .setMessage(backgroundTip(Build.MANUFACTURER, Build.BRAND) +
-                "\n\nOs nomes podem mudar conforme a versão do sistema. Nunca use \"Forçar parada\": " +
+            .setMessage("Nos ajustes do app, abra Bateria e escolha a opção sem restrições. " +
+                "Se aparecer início automático ou atividade em segundo plano, deixe ligado. " +
+                "Se o celular tiver uma lista de apps suspensos, tire o Passos dela." +
+                "\n\nOs nomes mudam de um celular para outro. Não use \"Forçar parada\": " +
                 "a contagem só volta quando você abrir o app.")
             .setPositiveButton("Ajustes do app") { _, _ ->
                 open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))

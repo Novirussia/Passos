@@ -132,13 +132,4 @@ class WalkTest {
         assertEquals(listOf(Slot(d31, 20, 5)), splitByHour(5, ms("2026-12-31T20:13:00"), ms("2026-12-31T20:13:00"), z))
         assertEquals(1, splitByHour(500, 0, ms("2026-12-31T20:13:00"), z).size)
     }
-
-    @Test fun cadaMarcaRecebeASuaDica() {
-        val generic = backgroundTip("motorola", "motorola")
-        assertEquals(generic, backgroundTip("Google", "google"))
-        val brands = listOf("Xiaomi" to "POCO", "samsung" to "samsung", "HUAWEI" to "HONOR", "realme" to "realme", "vivo" to "iQOO")
-        val tips = brands.map { backgroundTip(it.first, it.second) }
-        assertEquals(5, (tips.toSet() - generic).size)
-        assertTrue("suspensos" in tips[1])
-    }
 }
