@@ -1,0 +1,37 @@
+name: Gerar APK
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - run: gradle testDebugUnitTest assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: passos-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "passos-${GITHUB_REF_NAME}.apk"
+          export GH_REPO="$GITHUB_REPOSITORY"
+          TITULO="Passos ${GITHUB_REF_NAME#v}"
+          # O release pode ja existir (criado pelo site) ou nao (so a tag foi enviada).
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "$TITULO" --notes-file NOTAS.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$TITULO" --notes-file NOTAS.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" "passos-${GITHUB_REF_NAME}.apk" --clobber
