@@ -39,7 +39,9 @@ fun plausible(steps: Long, elapsedMs: Long): Long =
 fun nextCadence(previous: Double, steps: Long, elapsedMs: Long): Double {
     if (steps <= 0 || elapsedMs <= 0) return previous
     val raw = steps * 60_000.0 / elapsedMs
-    if (elapsedMs > 10_000 && raw < MIN_CADENCE) return USUAL_CADENCE
+    // Poucos passos ou um buraco longo: o ritmo real nao da para saber, vale o comum.
+    // Um bloco com varios passos em pouco tempo e caminhada lenta de verdade.
+    if (elapsedMs > 10_000 && raw < MIN_CADENCE && (steps < 8 || elapsedMs > 60_000)) return USUAL_CADENCE
     val weight = min(1.0, elapsedMs / 8000.0)
     return previous + weight * (raw.coerceIn(MIN_CADENCE, MAX_CADENCE) - previous)
 }

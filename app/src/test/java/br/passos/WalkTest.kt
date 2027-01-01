@@ -52,6 +52,13 @@ class WalkTest {
         assertEquals(110.0, nextCadence(90.0, 110, 60_000), 0.01)
     }
 
+    @Test fun caminhadaLentaEmBlocosNaoViraRitmoComum() {
+        var c = USUAL_CADENCE
+        repeat(10) { c = nextCadence(c, 17, 20_000) }
+        assertEquals(60.0, c, 0.1)
+        assertEquals(USUAL_CADENCE, nextCadence(c, 2000, 3_600_000), 0.0)
+    }
+
     @Test fun calibracaoESequencia() {
         assertEquals(100.0 / 95, calibration(100, 95)!!, 0.0001)
         assertNull(calibration(100, 40))
