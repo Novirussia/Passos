@@ -79,6 +79,15 @@ fun addSteps(d: WalkDay, hour: Int, raw: Long, cadence: Double, p: Profile, fact
 fun calibration(realSteps: Int, measured: Long): Double? =
     if (measured <= 0) null else (realSteps.toDouble() / measured).takeIf { it in 0.8..1.25 }
 
+/** Soma das rodadas de calibracao: as maiores pesam mais na media. */
+data class Cal(val real: Int = 0, val measured: Long = 0, val rounds: Int = 0) {
+    val factor: Double get() = if (measured <= 0) 1.0 else real.toDouble() / measured
+}
+
+/** Junta uma rodada; null quando ela esta muito longe do esperado e nao deve contar. */
+fun addRound(c: Cal, real: Int, measured: Long): Cal? =
+    calibration(real, measured)?.let { Cal(c.real + real, c.measured + measured, c.rounds + 1) }
+
 /** Dias seguidos batendo a meta. Hoje so entra depois de batida, mas nao quebra a sequencia. */
 fun streak(stepsNewestFirst: List<Double>, goal: Int): Int {
     if (stepsNewestFirst.isEmpty()) return 0

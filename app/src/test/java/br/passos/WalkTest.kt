@@ -59,6 +59,15 @@ class WalkTest {
         assertEquals(USUAL_CADENCE, nextCadence(c, 2000, 3_600_000), 0.0)
     }
 
+    @Test fun calibracaoFazMediaDasRodadas() {
+        var c = addRound(Cal(), 100, 90)!!
+        c = addRound(c, 500, 500)!!
+        assertEquals(600.0 / 590, c.factor, 0.0001)
+        assertEquals(2, c.rounds)
+        assertNull(addRound(c, 200, 50))
+        assertEquals(1.0, Cal().factor, 0.0)
+    }
+
     @Test fun calibracaoESequencia() {
         assertEquals(100.0 / 95, calibration(100, 95)!!, 0.0001)
         assertNull(calibration(100, 40))

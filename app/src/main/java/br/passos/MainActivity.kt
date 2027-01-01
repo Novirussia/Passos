@@ -139,8 +139,12 @@ class MainActivity : Activity() {
                 if (it) Motion.start(this) else Motion.stop(this)
             })
             divider(box)
-            if (steps.calibrationStart >= 0) box.addView(row("Calibrando", "Já dei 100 passos") { endCalibration() })
-            else box.addView(row("Calibrar", if (steps.factor == 1.0) "Fazer" else "Ajuste ${percent(steps.factor)}") { startCalibration() })
+            if (steps.calibrationStart >= 0) box.addView(row("Calibrando", "Já dei ${steps.calibrationTarget} passos") { endCalibration() })
+            else {
+                val c = steps.cal
+                val value = if (c.rounds == 0) "Fazer" else "${percent(c.factor)} (${c.rounds} ${if (c.rounds == 1) "rodada" else "rodadas"})"
+                box.addView(row("Calibrar", value) { startCalibration() })
+            }
         }
         root.addView(button("Parar de contar") {
             steps.enabled = false
@@ -217,28 +221,41 @@ class MainActivity : Activity() {
     }
 
     private fun startCalibration() {
-        AlertDialog.Builder(this).setTitle("Calibrar com 100 passos")
+        val sizes = intArrayOf(100, 200, 500)
+        val items = sizes.map { "Rodada de $it passos" } +
+            (if (steps.cal.rounds > 0) listOf("Apagar calibração") else emptyList())
+        AlertDialog.Builder(this).setTitle("Calibrar")
+            .setItems(items.toTypedArray()) { _, i ->
+                if (i < sizes.size) explainRound(sizes[i])
+                else {
+                    steps.cal = Cal()
+                    render()
+                }
+            }.show()
+    }
+
+    private fun explainRound(target: Int) {
+        AlertDialog.Builder(this).setTitle("Rodada de $target passos")
             .setMessage("Fique parado, toque em Começar e coloque o celular onde costuma levar. " +
-                "Ande contando exatamente 100 passos, pare, espere 10 segundos e volte aqui.")
+                "Ande no seu ritmo normal contando exatamente $target passos, pare, espere 10 segundos e volte aqui.")
             .setPositiveButton("Começar") { _, _ ->
+                steps.calibrationTarget = target
                 steps.calibrationStart = steps.rawSum
                 render()
             }
-            .setNegativeButton("Voltar ao original") { _, _ ->
-                steps.factor = 1.0
-                render()
-            }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 
     private fun endCalibration() {
+        val target = steps.calibrationTarget
         val measured = steps.rawSum - steps.calibrationStart
-        val f = calibration(100, measured)
+        val new = addRound(steps.cal, target, measured)
         steps.calibrationStart = -1
-        if (f != null) {
-            steps.factor = f
-            toast("O sensor contou $measured. Ajuste salvo: ${percent(f)}")
-        } else toast("O sensor contou $measured, muito longe de 100. Tente de novo")
+        if (new != null) {
+            steps.cal = new
+            toast("O sensor contou $measured de $target. Ajuste médio: ${percent(new.factor)}")
+        } else toast("O sensor contou $measured, muito longe de $target. Essa rodada não entrou")
         render()
     }
 

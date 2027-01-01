@@ -37,6 +37,23 @@ class StepStore(private val c: Context) {
         get() = p.getString("factor", null)?.toDoubleOrNull() ?: 1.0
         set(v) = p.edit().putString("factor", v.toString()).apply()
 
+    /** Passos da rodada de calibracao em andamento. */
+    var calibrationTarget: Int
+        get() = p.getInt("calTarget", 100)
+        set(v) = p.edit().putInt("calTarget", v).apply()
+
+    var cal: Cal
+        get() {
+            val rounds = p.getInt("calRounds", 0)
+            if (rounds > 0) return Cal(p.getInt("calReal", 0), p.getLong("calMeasured", 0), rounds)
+            // Calibracao feita numa versao anterior vale como uma rodada de 100.
+            return if (factor == 1.0) Cal() else Cal(100, Math.round(100 / factor), 1)
+        }
+        set(v) {
+            p.edit().putInt("calReal", v.real).putLong("calMeasured", v.measured).putInt("calRounds", v.rounds).apply()
+            factor = v.factor
+        }
+
     /** Soma bruta do sensor desde a instalacao; base da calibracao. */
     val rawSum: Long get() = p.getLong("rawSum", 0)
     var calibrationStart: Long
