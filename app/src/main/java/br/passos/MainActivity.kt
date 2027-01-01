@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -153,6 +154,11 @@ class MainActivity : Activity() {
                 box.addView(row("Passada", value) { chooseStride() })
             }
         }
+        card(12) { box ->
+            box.addView(row("Segundo plano", if (batteryFree()) "Ver dicas" else "Liberar") {
+                if (batteryFree()) showTip() else freeBattery()
+            })
+        }
         root.addView(button("Parar de contar") {
             steps.enabled = false
             StepService.stop(this)
@@ -160,8 +166,7 @@ class MainActivity : Activity() {
         }, spaced(12))
         root.addView(text(
             "As calorias são só as gastas andando, sem o gasto do corpo em repouso. Calorias e distância são estimativas. " +
-                "O celular precisa estar com você, de preferência no bolso. A contagem segue com o app fechado; " +
-                "no Xiaomi, deixe o Início automático ligado.", 14f, soft
+                "O celular precisa estar com você, de preferência no bolso. A contagem segue com o app fechado.", 14f, soft
         ), spaced(14))
     }
 
@@ -329,6 +334,18 @@ class MainActivity : Activity() {
                 if (n != null && n in min..max) ok(n) else toast("Use um número de ${min.toInt()} a ${max.toInt()}")
             }
             .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showTip() {
+        AlertDialog.Builder(this).setTitle("Para não parar de contar")
+            .setMessage(backgroundTip(Build.MANUFACTURER, Build.BRAND) +
+                "\n\nOs nomes podem mudar conforme a versão do sistema. Nunca use \"Forçar parada\": " +
+                "a contagem só volta quando você abrir o app.")
+            .setPositiveButton("Ajustes do app") { _, _ ->
+                open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            .setNegativeButton("Fechar", null)
             .show()
     }
 
