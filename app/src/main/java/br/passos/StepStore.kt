@@ -60,6 +60,20 @@ class StepStore(private val c: Context) {
         get() = p.getLong("calStart", -1)
         set(v) = p.edit().putLong("calStart", v).apply()
 
+    /** Passada medida pela pessoa, em metros; 0 = calcular pela altura. */
+    var stride: Double
+        get() = p.getString("stride", null)?.toDoubleOrNull() ?: 0.0
+        set(v) = p.edit().putString("stride", v.toString()).apply()
+    var strideStart: Long
+        get() = p.getLong("strideStart", -1)
+        set(v) = p.edit().putLong("strideStart", v).apply()
+    var strideMeters: Int
+        get() = p.getInt("strideMeters", 100)
+        set(v) = p.edit().putInt("strideMeters", v).apply()
+
+    /** Medindo algo agora: o sensor passa a entregar cada passo na hora. */
+    val measuring: Boolean get() = calibrationStart >= 0 || strideStart >= 0
+
     /** Momento em que entrou em veiculo ou bicicleta; 0 = nao esta. */
     var vehicleSince: Long
         get() = p.getLong("vehicle", 0)
@@ -96,7 +110,7 @@ class StepStore(private val c: Context) {
             val date = time.toLocalDate()
             val old = day(date)
             val new = if (inVehicle(at)) old.copy(ignored = old.ignored + n.toInt())
-            else addSteps(old, time.hour, n, cadence, user, factor)
+            else addSteps(old, time.hour, n, cadence, user, factor, if (stride > 0) stride else strideByHeight(user))
             e.putString("d$date", encodeDay(new))
         }
         e.apply()

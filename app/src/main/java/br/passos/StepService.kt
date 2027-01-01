@@ -101,7 +101,7 @@ class StepService : Service(), SensorEventListener {
         val sm = getSystemService(SensorManager::class.java)
         val s = sensor(this) ?: return stopSelf()
         sm.unregisterListener(this)
-        sm.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL, if (live) 0 else 60_000_000)
+        sm.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL, if (live || store.measuring) 0 else 60_000_000)
     }
 
     override fun onSensorChanged(event: SensorEvent) {

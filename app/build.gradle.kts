@@ -10,8 +10,8 @@ android {
         applicationId = "br.passos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
     signingConfigs {
         // Chave fixa de teste: permite instalar uma versao nova por cima da antiga.

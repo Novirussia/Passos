@@ -145,6 +145,13 @@ class MainActivity : Activity() {
                 val value = if (c.rounds == 0) "Fazer" else "${percent(c.factor)} (${c.rounds} ${if (c.rounds == 1) "rodada" else "rodadas"})"
                 box.addView(row("Calibrar", value) { startCalibration() })
             }
+            divider(box)
+            if (steps.strideStart >= 0) box.addView(row("Medindo passada", "Já andei ${steps.strideMeters} m") { endStride() })
+            else {
+                val auto = steps.profile?.let { strideByHeight(it) } ?: 0.0
+                val value = if (steps.stride > 0) "${centimeters(steps.stride)} (medida)" else "${centimeters(auto)} (pela altura)"
+                box.addView(row("Passada", value) { chooseStride() })
+            }
         }
         root.addView(button("Parar de contar") {
             steps.enabled = false
@@ -256,6 +263,45 @@ class MainActivity : Activity() {
             steps.cal = new
             toast("O sensor contou $measured de $target. Ajuste médio: ${percent(new.factor)}")
         } else toast("O sensor contou $measured, muito longe de $target. Essa rodada não entrou")
+        render()
+    }
+
+    private fun centimeters(m: Double) = "${Math.round(m * 100)} cm"
+
+    private fun chooseStride() {
+        val items = listOf("Medir andando") + (if (steps.stride > 0) listOf("Voltar ao cálculo pela altura") else emptyList())
+        AlertDialog.Builder(this).setTitle("Tamanho da passada")
+            .setItems(items.toTypedArray()) { _, i ->
+                if (i == 0) askNumber("Quantos metros você vai andar?", 50.0, 5000.0) { explainStride(it.toInt()) }
+                else {
+                    steps.stride = 0.0
+                    render()
+                }
+            }.show()
+    }
+
+    private fun explainStride(meters: Int) {
+        AlertDialog.Builder(this).setTitle("Medir em $meters metros")
+            .setMessage("Use um trecho que você sabe que tem $meters metros, como uma pista ou uma medida no mapa. " +
+                "Fique no início, toque em Começar, guarde o celular e ande no seu ritmo normal. " +
+                "No fim, pare, espere 10 segundos e volte aqui. Não precisa contar os passos.")
+            .setPositiveButton("Começar") { _, _ ->
+                steps.strideMeters = meters
+                steps.strideStart = steps.rawSum
+                render()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun endStride() {
+        val raw = steps.rawSum - steps.strideStart
+        val s = measuredStride(steps.strideMeters.toDouble(), raw, steps.factor)
+        steps.strideStart = -1
+        if (s != null) {
+            steps.stride = s
+            toast("${Math.round(raw * steps.factor)} passos em ${steps.strideMeters} m: passada de ${centimeters(s)}")
+        } else toast("O sensor contou $raw passos em ${steps.strideMeters} m, não parece certo. Tente de novo")
         render()
     }
 

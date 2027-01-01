@@ -41,7 +41,7 @@ fun nextCadence(previous: Double, steps: Long, elapsedMs: Long): Double {
     val raw = steps * 60_000.0 / elapsedMs
     // Poucos passos ou um buraco longo: o ritmo real nao da para saber, vale o comum.
     // Um bloco com varios passos em pouco tempo e caminhada lenta de verdade.
-    if (elapsedMs > 10_000 && raw < MIN_CADENCE && (steps < 8 || elapsedMs !in 15_000L..60_000L)) return USUAL_CADENCE
+    if (elapsedMs > 10_000 && raw < MIN_CADENCE && (steps < 8 || elapsedMs !in 15_000L..75_000L)) return USUAL_CADENCE
     val weight = min(1.0, elapsedMs / 8000.0)
     return previous + weight * (raw.coerceIn(MIN_CADENCE, MAX_CADENCE) - previous)
 }
@@ -62,14 +62,28 @@ fun vo2(cadence: Double, p: Profile): Double {
 /** Calorias por minuto acima do repouso (1 MET = 3,5 mL/kg/min; 5 kcal por litro de O2). */
 fun activeKcalPerMinute(cadence: Double, p: Profile): Double = max(0.0, vo2(cadence, p) - 3.5) * p.kg * 5 / 1000
 
-/** Soma passos ao dia. [factor] vem da calibracao de 100 passos. */
-fun addSteps(d: WalkDay, hour: Int, raw: Long, cadence: Double, p: Profile, factor: Double): WalkDay {
+/** Passada media em metros quando a pessoa nao mediu a propria. */
+fun strideByHeight(p: Profile): Double = p.cm / 100.0 * 0.414
+
+/** Passada a partir de uma distancia conhecida; null se o resultado nao for possivel. */
+fun measuredStride(meters: Double, rawSteps: Long, factor: Double): Double? =
+    if (rawSteps <= 0) null else (meters / (rawSteps * factor)).takeIf { it in 0.3..1.3 }
+
+/**
+ * Soma passos ao dia. [factor] vem da calibracao e corrige tambem o ritmo: se o sensor conta
+ * passos a mais, ele enxerga um ritmo mais rapido que o real. O tempo andando nao muda.
+ */
+fun addSteps(
+    d: WalkDay, hour: Int, raw: Long, sensorCadence: Double, p: Profile, factor: Double,
+    stride: Double = strideByHeight(p),
+): WalkDay {
     val n = raw * factor
-    val minutes = n / cadence
+    val minutes = raw / sensorCadence
+    val cadence = sensorCadence * factor
     return d.copy(
         steps = d.steps + n,
         kcal = d.kcal + minutes * activeKcalPerMinute(cadence, p),
-        meters = d.meters + n * p.cm / 100.0 * 0.414,
+        meters = d.meters + n * stride,
         seconds = d.seconds + minutes * 60,
         hours = d.hours.mapIndexed { i, v -> if (i == hour) v + n else v },
     )

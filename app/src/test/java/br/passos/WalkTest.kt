@@ -76,4 +76,27 @@ class WalkTest {
         assertEquals(1, streak(listOf(8000.0, 0.0), 8000))
         assertEquals(0, streak(emptyList(), 8000))
     }
+
+    @Test fun calibracaoCorrigeORitmoDasCalorias() {
+        // Dez minutos a 100 passos/min de verdade, com um sensor que conta 5% a mais.
+        val real = addSteps(WalkDay(), 8, 1000, 100.0, p, 1.0)
+        val fixed = addSteps(WalkDay(), 8, 1050, 105.0, p, 1000.0 / 1050)
+        assertEquals(real.steps, fixed.steps, 0.01)
+        assertEquals(real.kcal, fixed.kcal, 0.01)
+        assertEquals(real.seconds, fixed.seconds, 0.01)
+    }
+
+    @Test fun passadaMedida() {
+        assertEquals(0.8, measuredStride(100.0, 125, 1.0)!!, 0.0001)
+        assertEquals(0.84, measuredStride(100.0, 125, 100.0 / 105)!!, 0.0001)
+        assertNull(measuredStride(100.0, 20, 1.0))
+        assertNull(measuredStride(100.0, 0, 1.0))
+        assertEquals(800.0, addSteps(WalkDay(), 8, 1000, 100.0, p, 1.0, 0.8).meters, 0.01)
+    }
+
+    @Test fun loteDeUmMinutoLentoNaoViraRitmoComum() {
+        var c = USUAL_CADENCE
+        repeat(3) { c = nextCadence(c, 50, 61_000) }
+        assertEquals(60.0, c, 0.1)
+    }
 }
