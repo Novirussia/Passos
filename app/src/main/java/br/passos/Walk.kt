@@ -41,7 +41,7 @@ fun nextCadence(previous: Double, steps: Long, elapsedMs: Long): Double {
     val raw = steps * 60_000.0 / elapsedMs
     // Poucos passos ou um buraco longo: o ritmo real nao da para saber, vale o comum.
     // Um bloco com varios passos em pouco tempo e caminhada lenta de verdade.
-    if (elapsedMs > 10_000 && raw < MIN_CADENCE && (steps < 8 || elapsedMs > 60_000)) return USUAL_CADENCE
+    if (elapsedMs > 10_000 && raw < MIN_CADENCE && (steps < 8 || elapsedMs !in 15_000L..60_000L)) return USUAL_CADENCE
     val weight = min(1.0, elapsedMs / 8000.0)
     return previous + weight * (raw.coerceIn(MIN_CADENCE, MAX_CADENCE) - previous)
 }
