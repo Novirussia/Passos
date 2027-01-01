@@ -5,4 +5,4 @@ Passos 1.0: contador de passos e calorias, separado do Relógio Falante.
 - Ignora passos em carro, ônibus e bicicleta
 - Calibração com 100 passos
 
-Calorias e distância são estimativas. Os dados ficam só no celular.
+Calorias e distância são estimativas. Todos os dados ficam só no celular.
