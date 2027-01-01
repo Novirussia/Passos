@@ -1,7 +1,7 @@
-Novidades da versão 1.3:
+Novidades da versão 1.4:
 
-- Calorias corrigidas para quem calibrou: o ajuste agora vale também para o ritmo, não só para os passos
-- Passada medida: ande uma distância conhecida e os quilômetros passam a usar o seu passo, não a média pela altura
-- Calibração lida na hora, passo a passo, mesmo com a tela apagada
+- Minutos rápidos: tempo andando a 100 passos por minuto ou mais, hoje e na semana, com a marca de 150 minutos
+- Ritmo ao vivo enquanto você anda com o app aberto
+- Virada do dia certa: se o sistema parar o app perto da meia-noite, os passos recuperados são divididos entre os dois dias
 
-As mudanças valem para os próximos passos; o histórico não é recalculado. Instale por cima da versão anterior.
+Os minutos rápidos começam a contar nesta versão. Instale por cima da anterior; o histórico é mantido.

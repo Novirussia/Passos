@@ -43,7 +43,10 @@ class StepService : Service(), SensorEventListener {
             val s = StepStore(c)
             if (!s.enabled || !s.allowed() || s.profile == null) return
             StepWatch.schedule(c)
-            if (running != null) return
+            if (running != null) {
+                s.markAlive(System.currentTimeMillis())
+                return
+            }
             try {
                 c.startForegroundService(Intent(c, StepService::class.java))
             } catch (e: RuntimeException) {
@@ -68,6 +71,7 @@ class StepService : Service(), SensorEventListener {
 
     private lateinit var store: StepStore
     private var boot = 0
+    private var startedAt: Long? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -84,6 +88,7 @@ class StepService : Service(), SensorEventListener {
             running = this
             store = StepStore(this)
             boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0)
+            startedAt = System.currentTimeMillis()
             listen()
             if (store.skipVehicle) Motion.start(this)
         }
@@ -108,7 +113,9 @@ class StepService : Service(), SensorEventListener {
         val now = System.currentTimeMillis()
         // Alguns aparelhos mandam marcas de tempo erradas: nesse caso vale o agora.
         val age = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
-        store.record(event.values[0].toLong(), boot, if (age in 0..900_000L) now - age else now)
+        val at = if (age in 0..900_000L) now - age else now
+        store.record(event.values[0].toLong(), boot, at, startedAt, now - SystemClock.elapsedRealtime())
+        startedAt = null
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

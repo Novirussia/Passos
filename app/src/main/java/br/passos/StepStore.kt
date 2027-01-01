@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -92,8 +91,20 @@ class StepStore(private val c: Context) {
     /** Ao desligar, os passos dados com a contagem parada nao entram depois. */
     fun forgetReading() = p.edit().putLong("total", -1).apply()
 
-    /** Recebe o total acumulado do sensor e soma so a diferenca ao dia certo. */
-    fun record(total: Long, boot: Int, at: Long) {
+    /** Ultima vez em que o contador foi visto funcionando, mesmo sem passos novos. */
+    fun markAlive(now: Long) = p.edit().putLong("alive", now).apply()
+
+    /** Ritmo de agora, ja calibrado; null se nao houve passo nos ultimos segundos. */
+    fun cadenceNow(now: Long): Double? =
+        if (now - p.getLong("at", 0) !in 0..6_000L) null
+        else p.getString("cadence", null)?.toDoubleOrNull()?.let { it * factor }
+
+    /**
+     * Recebe o total acumulado do sensor e soma so a diferenca ao dia certo.
+     * [startedAt] vem preenchido na primeira leitura depois de o servico (re)comecar: os passos
+     * desse buraco sao repartidos entre a ultima vez que o contador funcionou e esse momento.
+     */
+    fun record(total: Long, boot: Int, at: Long, startedAt: Long? = null, bootAt: Long = 0) {
         val user = profile ?: return
         val last = Reading(
             p.getLong("total", -1), p.getInt("boot", 0), p.getLong("at", 0),
@@ -106,12 +117,19 @@ class StepStore(private val c: Context) {
             .putString("cadence", cadence.toString())
         if (n > 0) {
             e.putLong("rawSum", rawSum + n)
-            val time = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
-            val date = time.toLocalDate()
-            val old = day(date)
-            val new = if (inVehicle(at)) old.copy(ignored = old.ignored + n.toInt())
-            else addSteps(old, time.hour, n, cadence, user, factor, if (stride > 0) stride else strideByHeight(user))
-            e.putString("d$date", encodeDay(new))
+            val zone = ZoneId.systemDefault()
+            val slots = if (startedAt != null && n >= 20) {
+                val alive = maxOf(last.at, p.getLong("alive", 0))
+                splitByHour(n, if (boot != last.boot) maxOf(alive, bootAt) else alive, minOf(at, startedAt), zone)
+            } else splitByHour(n, at, at, zone)
+            val riding = inVehicle(at)
+            val length = if (stride > 0) stride else strideByHeight(user)
+            for ((date, parts) in slots.groupBy { it.date }) {
+                var d = day(date)
+                for (s in parts) d = if (riding) d.copy(ignored = d.ignored + s.steps.toInt())
+                else addSteps(d, s.hour, s.steps, cadence, user, factor, length)
+                e.putString("d$date", encodeDay(d))
+            }
         }
         e.apply()
     }

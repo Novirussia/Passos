@@ -1,5 +1,9 @@
 package br.passos
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.max
 import kotlin.math.min
 
@@ -15,12 +19,18 @@ data class WalkDay(
     val seconds: Double = 0.0,
     val ignored: Int = 0,
     val hours: List<Double> = List(24) { 0.0 },
+    /** Segundos andando em ritmo rapido ([BRISK_CADENCE] ou mais). */
+    val brisk: Double = 0.0,
 )
 
 /** Ultima leitura do contador do aparelho, que soma desde que o celular ligou. */
 data class Reading(val total: Long = -1, val boot: Int = 0, val at: Long = 0, val cadence: Double = USUAL_CADENCE)
 
 const val USUAL_CADENCE = 90.0
+
+/** Marca pratica de esforco moderado em adultos (revisao no BJSM, 2018, PMID 29858465). */
+const val BRISK_CADENCE = 100.0
+const val BRISK_WEEK_MINUTES = 150
 private const val MIN_CADENCE = 60.0
 private const val MAX_CADENCE = 170.0
 
@@ -85,6 +95,7 @@ fun addSteps(
         kcal = d.kcal + minutes * activeKcalPerMinute(cadence, p),
         meters = d.meters + n * stride,
         seconds = d.seconds + minutes * 60,
+        brisk = d.brisk + if (cadence >= BRISK_CADENCE) minutes * 60 else 0.0,
         hours = d.hours.mapIndexed { i, v -> if (i == hour) v + n else v },
     )
 }
@@ -102,6 +113,30 @@ data class Cal(val real: Int = 0, val measured: Long = 0, val rounds: Int = 0) {
 fun addRound(c: Cal, real: Int, measured: Long): Cal? =
     calibration(real, measured)?.let { Cal(c.real + real, c.measured + measured, c.rounds + 1) }
 
+/** Parte dos passos que cabe a uma hora de um dia. */
+data class Slot(val date: LocalDate, val hour: Int, val steps: Long)
+
+/**
+ * Passos recuperados depois de o sistema parar o app: reparte pelo tempo entre [from] e [to],
+ * para que os de antes da meia-noite fiquem no dia certo. A soma e sempre igual a [steps].
+ */
+fun splitByHour(steps: Long, from: Long, to: Long, zone: ZoneId): List<Slot> {
+    val end = Instant.ofEpochMilli(to).atZone(zone)
+    if (from >= to || to - from > 3 * 86_400_000L) return listOf(Slot(end.toLocalDate(), end.hour, steps))
+    val out = mutableListOf<Slot>()
+    var given = 0L
+    var t = Instant.ofEpochMilli(from).atZone(zone)
+    while (true) {
+        val next = t.truncatedTo(ChronoUnit.HOURS).plusHours(1)
+        val stop = min(next.toInstant().toEpochMilli(), to)
+        val upTo = if (stop >= to) steps else Math.round(steps * ((stop - from).toDouble() / (to - from)))
+        if (upTo > given) out += Slot(t.toLocalDate(), t.hour, upTo - given)
+        given = upTo
+        if (stop >= to) return out
+        t = next
+    }
+}
+
 /** Dias seguidos batendo a meta. Hoje so entra depois de batida, mas nao quebra a sequencia. */
 fun streak(stepsNewestFirst: List<Double>, goal: Int): Int {
     if (stepsNewestFirst.isEmpty()) return 0
@@ -110,9 +145,11 @@ fun streak(stepsNewestFirst: List<Double>, goal: Int): Int {
 }
 
 fun encodeDay(d: WalkDay): String =
-    (listOf(d.steps, d.kcal, d.meters, d.seconds, d.ignored.toDouble()) + d.hours).joinToString(",") { "%.2f".format(java.util.Locale.US, it) }
+    (listOf(d.steps, d.kcal, d.meters, d.seconds, d.ignored.toDouble()) + d.hours + d.brisk).joinToString(",") { "%.2f".format(java.util.Locale.US, it) }
 
 fun decodeDay(s: String?): WalkDay {
     val n = s.orEmpty().split(",").mapNotNull { it.toDoubleOrNull() }
-    return if (n.size != 29) WalkDay() else WalkDay(n[0], n[1], n[2], n[3], n[4].toInt(), n.drop(5))
+    // Ate a 1.3 eram 29 campos, sem os minutos rapidos.
+    return if (n.size !in 29..30) WalkDay()
+    else WalkDay(n[0], n[1], n[2], n[3], n[4].toInt(), n.subList(5, 29), n.getOrElse(29) { 0.0 })
 }

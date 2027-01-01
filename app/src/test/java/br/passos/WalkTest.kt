@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 class WalkTest {
     private val p = Profile(70.0, 175, 30)
@@ -98,5 +101,35 @@ class WalkTest {
         var c = USUAL_CADENCE
         repeat(3) { c = nextCadence(c, 50, 61_000) }
         assertEquals(60.0, c, 0.1)
+    }
+
+    @Test fun minutosRapidosSoNoRitmoCerto() {
+        val fast = addSteps(WalkDay(), 8, 1100, 110.0, p, 1.0)
+        assertEquals(600.0, fast.brisk, 0.01)
+        assertEquals(0.0, addSteps(WalkDay(), 8, 900, 90.0, p, 1.0).brisk, 0.0)
+        // Sensor que conta a mais ve 103, mas o ritmo real e 98.
+        assertEquals(0.0, addSteps(WalkDay(), 8, 1030, 103.0, p, 0.95).brisk, 0.0)
+        assertEquals(fast, decodeDay(encodeDay(fast)).copy(kcal = fast.kcal, meters = fast.meters))
+    }
+
+    @Test fun historicoDaVersaoAnteriorContinuaValendo() {
+        val old = encodeDay(addSteps(WalkDay(), 8, 1000, 110.0, p, 1.0)).substringBeforeLast(",")
+        assertEquals(29, old.split(",").size)
+        assertEquals(1000.0, decodeDay(old).steps, 0.01)
+        assertEquals(1000.0, decodeDay(old).hours[8], 0.01)
+        assertEquals(0.0, decodeDay(old).brisk, 0.0)
+    }
+
+    @Test fun passosRecuperadosFicamNoDiaCerto() {
+        val z = ZoneId.of("America/Sao_Paulo")
+        fun ms(s: String) = LocalDateTime.parse(s).atZone(z).toInstant().toEpochMilli()
+        val d31 = LocalDate.parse("2026-12-31")
+        val parts = splitByHour(1000, ms("2026-12-31T23:45:00"), ms("2027-01-01T00:05:00"), z)
+        assertEquals(listOf(Slot(d31, 23, 750), Slot(d31.plusDays(1), 0, 250)), parts)
+        for (n in listOf(1L, 20L, 777L)) for (h in listOf(1L, 7L, 30L))
+            assertEquals(n, splitByHour(n, ms("2026-12-31T20:13:00"), ms("2026-12-31T20:13:00") + h * 3_600_000, z).sumOf { it.steps })
+        // Leitura comum e buraco grande demais: tudo na hora atual.
+        assertEquals(listOf(Slot(d31, 20, 5)), splitByHour(5, ms("2026-12-31T20:13:00"), ms("2026-12-31T20:13:00"), z))
+        assertEquals(1, splitByHour(500, 0, ms("2026-12-31T20:13:00"), z).size)
     }
 }

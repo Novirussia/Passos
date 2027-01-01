@@ -57,6 +57,22 @@ class RingView(context: Context) : View(context) {
     }
 }
 
+/** Barra fina de progresso. */
+@SuppressLint("ViewConstructor")
+class ProgressView(context: Context, private val part: Float) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        val r = height / 2f
+        paint.color = TRACK
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, paint)
+        if (part <= 0f) return
+        paint.color = AMBER
+        canvas.drawRoundRect(0f, 0f, max(height.toFloat(), width * min(1f, part)), height.toFloat(), r, r, paint)
+    }
+}
+
 /** Barras simples; [marked] destaca hoje ou a hora atual. */
 @SuppressLint("ViewConstructor")
 class BarsView(

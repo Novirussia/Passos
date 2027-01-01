@@ -174,6 +174,17 @@ class MainActivity : Activity() {
         updateSteps()
 
         card(16) { box ->
+            // Semana de segunda a domingo.
+            val week = (0 until today.dayOfWeek.value).sumOf { steps.day(today.minusDays(it.toLong())).brisk } / 60
+            val now = steps.day(today).brisk / 60
+            box.addView(text("Minutos rápidos", 15f, soft).apply { setPadding(0, dp(14), 0, dp(6)) })
+            box.addView(text("Hoje ${now.toInt()} min   ·   Semana ${week.toInt()} de $BRISK_WEEK_MINUTES min", 16f, ink))
+            box.addView(ProgressView(this, (week / BRISK_WEEK_MINUTES).toFloat()),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)).apply { topMargin = dp(10) })
+            box.addView(text("Contam a partir de ${BRISK_CADENCE.toInt()} passos por minuto.", 14f, soft)
+                .apply { setPadding(0, dp(10), 0, dp(14)) })
+        }
+        card(12) { box ->
             box.addView(text("Hoje, por hora", 15f, soft).apply { setPadding(0, dp(14), 0, dp(8)) })
             chart(box, BarsView(this, steps.day(today).hours, List(24) { if (it % 6 == 0) "$it" else "" }, LocalTime.now().hour))
         }
@@ -196,9 +207,11 @@ class MainActivity : Activity() {
         val d = steps.day(LocalDate.now())
         view.show(d.steps.toInt(), steps.goal)
         val main = "${d.kcal.toInt()} kcal   ·   ${number(d.meters / 1000)} km   ·   ${duration((d.seconds / 60).toInt())}"
+        val pace = steps.cadenceNow(System.currentTimeMillis())
+            ?.let { "\nRitmo agora: ${Math.round(it)} passos/min" + if (it >= BRISK_CADENCE) ", rápido" else "" } ?: ""
         val riding = if (steps.inVehicle(System.currentTimeMillis())) "\nEm veículo ou bicicleta: passos não contam" else ""
         val skipped = if (d.ignored > 0) "\n${thousands(d.ignored)} passos falsos ignorados" else ""
-        walkText?.text = main + riding + skipped
+        walkText?.text = main + pace + riding + skipped
     }
 
     private fun number(v: Double) = "%.1f".format(java.util.Locale("pt", "BR"), v)
